@@ -1,0 +1,18 @@
+# Python venv (leftover, not used by this project)
+venv/
+__pycache__/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node
+node_modules/
+
+# 照片需要随网页一起上传到 GitHub Pages 才会显示，所以不再忽略 images/ 内容
+# 如果以后有不想公开的私人照片，把对应文件名写进下面即可（例如：images/private.jpg）
+# images/*
+!images/.gitkeep
+!images/manifest.example.json

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>圣诞礼物 · 请输入密码</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 120, 170, 0.25), transparent 35%),
+        radial-gradient(circle at 80% 70%, rgba(120, 180, 255, 0.22), transparent 35%),
+        #050d1a;
+      color: #f8f4ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Microsoft YaHei", sans-serif;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 34px 28px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(18px);
+      text-align: center;
+    }
+
+    .tree {
+      font-size: 44px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+
+    p {
+      color: rgba(248, 244, 255, 0.72);
+      line-height: 1.7;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      height: 48px;
+      padding: 0 16px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.25);
+      color: #fff;
+      font-size: 16px;
+      outline: none;
+      text-align: center;
+    }
+
+    input:focus {
+      border-color: rgba(255, 150, 190, 0.8);
+      box-shadow: 0 0 0 3px rgba(255, 150, 190, 0.15);
+    }
+
+    button {
+      width: 100%;
+      height: 48px;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ff7eb3, #ffb86c);
+      color: #1b1020;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .error {
+      min-height: 22px;
+      margin-top: 12px;
+      color: #ff9b9b;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="tree">🎄</div>
+    <h1>这是一份圣诞礼物</h1>
+    <p>输入密码后，就可以打开手势圣诞树。</p>
+
+    <input
+      id="password-input"
+      type="password"
+      placeholder="请输入密码"
+      autocomplete="off"
+    >
+
+    <button id="unlock-btn" type="button">打开圣诞树</button>
+    <div class="error" id="error-text"></div>
+  </main>
+
+  <script>
+    // 在这里改成你自己的密码
+    const CORRECT_PASSWORD = "yhhhss";
+
+    const TARGET_PAGE = "index.html";
+
+    const input = document.getElementById("password-input");
+    const button = document.getElementById("unlock-btn");
+    const errorText = document.getElementById("error-text");
+
+    function unlock() {
+      const value = input.value.trim();
+
+      if (value === CORRECT_PASSWORD) {
+        sessionStorage.setItem("christmas_unlocked", "1");
+        window.location.href = TARGET_PAGE;
+      } else {
+        errorText.textContent = "密码不对，再试一次。";
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    button.addEventListener("click", unlock);
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        unlock();
+      }
+    });
+
+    input.focus();
+  </script>
+</body>
+</html>

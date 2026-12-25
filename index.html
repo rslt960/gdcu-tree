@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+  if (sessionStorage.getItem("christmas_unlocked") !== "1") {
+    window.location.replace("gate.html");
+  }
+</script>
+
+    <title>Grand Luxury Tree · 手势控制 3D 圣诞树</title>
+    <meta name="description" content="用手势和照片点亮的 3D 粒子圣诞树，基于 Three.js 与 MediaPipe。">
+    <meta name="theme-color" content="#050d1a">
+
+    <!-- 分享到社交平台时的预览卡片 -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Grand Luxury Tree · 手势控制 3D 圣诞树">
+    <meta property="og:description" content="挥挥手就能让这棵粒子圣诞树炸裂成星云，还能把你的照片挂上去。Three.js + MediaPipe，纯前端。">
+    <meta property="og:url" content="https://timo8848.github.io/gesture-Christmas_tree-3d_with_photo/">
+    <meta property="og:image" content="https://timo8848.github.io/gesture-Christmas_tree-3d_with_photo/assets/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+    <link rel="stylesheet" href="css/style.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+            "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+        }
+    }
+    </script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">Loading Memories</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <h1>Merry Christmas</h1>
+
+        <div class="controls-wrapper">
+            <div class="btn-group">
+                <label class="upload-btn">
+                    Select Folder
+                    <input type="file" id="folder-input" webkitdirectory directory multiple>
+                </label>
+
+                <label class="upload-btn">
+                    Select Files
+                    <input type="file" id="file-input" multiple accept="image/*">
+                </label>
+            </div>
+            <div class="btn-group">
+                <button class="upload-btn" id="save-btn" type="button">Save Image</button>
+                <button class="upload-btn" id="help-btn" type="button">Controls</button>
+                <button class="upload-btn" id="music-btn" type="button">♪ 音乐：关</button>
+            </div>
+            <p class="hint-text">
+                单指滑动旋转 · 双指/滚轮缩放<br>
+                H 隐藏界面 · T 聚成树 · S 散开 · D 调试
+            </p>
+        </div>
+    </div>
+
+    <!-- 首次进入的引导：不讲清楚要做什么手势，用户开了摄像头也只会发愣 -->
+    <div id="onboarding" hidden>
+        <div class="onboarding-card">
+            <h2>用手势控制这棵树</h2>
+            <ul class="gesture-list">
+                <li>
+                    <span class="gesture-emoji">✊</span>
+                    <strong>握拳</strong>
+                    <span>粒子聚合成圣诞树</span>
+                </li>
+                <li>
+                    <span class="gesture-emoji">🖐️</span>
+                    <strong>张开手掌</strong>
+                    <span>炸裂成星云，左右移动手掌转动视角</span>
+                </li>
+                <li>
+                    <span class="gesture-emoji">🤏</span>
+                    <strong>捏合手指</strong>
+                    <span>随机抓一张照片放大到眼前</span>
+                </li>
+            </ul>
+            <p class="onboarding-note">
+                没有摄像头也能玩：单指滑动旋转圣诞树，双指或滚轮缩放，<kbd>T</kbd> / <kbd>S</kbd> 切换形态。
+            </p>
+            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">开始</button>
+        </div>
+    </div>
+
+    <div id="webcam-wrapper">
+        <video id="webcam" autoplay playsinline muted></video>
+        <div id="debug-info">—</div>
+        <div id="status-info">Initializing…</div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+    <script>
+    /* 背景音乐：循环播放根目录的 song.mp3，加载失败才退回代码合成《铃儿响叮当》 */
+    (function () {
+      const MUSIC_URL = './song.mp3';
+      const BTN_ID = 'music-btn';
+      let audioEl = null, useFile = false, ctx = null, master = null, timer = null;
+      let idx = 0, nextTime = 0, enabled = false, started = false;
+
+      const MELODY = [
+        ['E',1],['E',1],['E',2],['E',1],['E',1],['E',2],
+        ['E',1],['G',1],['C',1.5],['D',0.5],['E',4],
+        ['F',1],['F',1],['F',1.5],['F',0.5],
+        ['F',1],['E',1],['E',1],['E',0.5],['E',0.5],
+        ['E',1],['D',1],['D',1],['E',1],['D',2],['G',2],
+        ['E',1],['E',1],['E',2],['E',1],['E',1],['E',2],
+        ['E',1],['G',1],['C',1.5],['D',0.5],['E',4],
+        ['F',1],['F',1],['F',1.5],['F',0.5],
+        ['F',1],['E',1],['E',1],['E',0.5],['E',0.5],
+        ['G',1],['G',1],['F',1],['D',1],['C',4]
+      ];
+      const FREQ = { C:261.63, D:293.66, E:329.63, F:349.23, G:392.00, A:440.00, B:493.88 };
+      const BEAT = 0.30;
+
+      function updateBtn() {
+        const b = document.getElementById(BTN_ID);
+        if (b) b.textContent = enabled ? '♪ 音乐：开' : '♪ 音乐：关';
+      }
+
+      function useAudioFile(a) {
+        if (useFile) return;
+        audioEl = a; useFile = true;
+        if (ctx) ctx.suspend();            // 停掉兜底合成音，避免两个声音重叠
+        if (enabled) a.play().catch(()=>{}); // loop=true 会自动循环
+      }
+
+      function detectFile() {
+        const a = new Audio();
+        a.loop = true; a.volume = 0.6; a.preload = 'auto'; a.src = MUSIC_URL;
+        // 你的 song.mp3 能加载就一直用它（循环）；加载不出来时 play() 会自动用合成音兜底
+        a.addEventListener('canplay', () => useAudioFile(a), { once:true });
+      }
+
+      function tone(freq, when, dur) {
+        const o = ctx.createOscillator(), h = ctx.createOscillator();
+        const hg = ctx.createGain(), env = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = freq;
+        h.type = 'sine'; h.frequency.value = freq * 2; hg.gain.value = 0.22;
+        env.gain.setValueAtTime(0.0001, when);
+        env.gain.exponentialRampToValueAtTime(0.22, when + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(dur * 0.92, 0.12));
+        o.connect(env); h.connect(hg); hg.connect(env); env.connect(master);
+        o.start(when); h.start(when);
+        const stop = when + dur + 0.03; o.stop(stop); h.stop(stop);
+      }
+
+      function schedule() {
+        if (!ctx || ctx.state !== 'running') return;
+        while (nextTime < ctx.currentTime + 0.35) {
+          const item = MELODY[idx];
+          const dur = item[1] * BEAT;
+          if (item[0] && FREQ[item[0]]) tone(FREQ[item[0]], nextTime, dur);
+          nextTime += dur;
+          idx = (idx + 1) % MELODY.length;
+        }
+      }
+
+      function startSynth() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!ctx) {
+          ctx = new AC();
+          master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
+          idx = 0; nextTime = ctx.currentTime + 0.05;
+          timer = setInterval(schedule, 100);
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+      }
+
+      function play() {
+        enabled = true;
+        if (useFile && audioEl) audioEl.play().catch(()=>{});
+        else startSynth();
+        updateBtn();
+      }
+      function pause() {
+        enabled = false;
+        if (audioEl) audioEl.pause();
+        if (ctx && ctx.state === 'running') ctx.suspend();
+        updateBtn();
+      }
+
+      const btn = document.getElementById(BTN_ID);
+      detectFile(); updateBtn();
+
+      const unlock = () => {
+        if (started) return; started = true;
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('keydown', unlock);
+        play();
+      };
+      window.addEventListener('pointerdown', unlock);
+      window.addEventListener('keydown', unlock);
+      if (btn) {
+        btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        btn.addEventListener('click', () => enabled ? pause() : play());
+      }
+      window.addEventListener('keydown', (e) => {
+        if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key.toLowerCase() === 'm') enabled ? pause() : play();
+      });
+    })();
+    </script>
+</body>
+</html>
